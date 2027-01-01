@@ -384,11 +384,27 @@ mod tests {
         assert_eq!(rules.by_kind("scan.pdf"), Some(("Documents", "Docs/PDF".to_owned())));
         // An extension removed from its category no longer sorts at all.
         assert_eq!(rules.by_kind("song.mkv"), None);
+        // The display name follows the chosen folder, and an explicit name is kept.
+        assert_eq!(rules.name_of("Videos"), Some("Movies"));
+        assert_eq!(rules.name_of("Documents"), Some("PDF"));
+        assert_eq!(rules.name_of("Music"), Some("Music"));
         assert!(restored.export(json!({})).get("hd-sort-rules").is_some());
 
         // Malformed values fall back to the defaults.
         std::fs::write(dir.path().join("options.json"), json!({"hd-sort-rules": "nope"}).to_string()).unwrap();
         let malformed = Options::read(dir.path());
         assert_eq!(malformed.sort_rules().by_kind("a.mp4"), Some(("Videos", "Videos".to_owned())));
+    }
+
+    #[test]
+    fn sort_rules_carry_an_explicit_display_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = Options::read(dir.path());
+        options.change(dir.path(), &json!({"hd-sort-rules": {
+            "Videos": { "name": "Films", "folder": "Videos", "extensions": ["mp4"] }
+        }})).unwrap();
+        let rules = Options::read(dir.path()).sort_rules();
+        assert_eq!(rules.name_of("Videos"), Some("Films"));
+        assert_eq!(rules.by_kind("a.mp4"), Some(("Videos", "Videos".to_owned())));
     }
 }

@@ -94,6 +94,15 @@ impl Downloads {
             .child(rate(I::ArrowUp, self.state.up, p.secondary))
     }
 
+    fn kind_label(&self, f: Filter) -> String {
+        if KINDS.contains(&f) {
+            let rules = crate::model::folders::SortRules::from_json(self.state.options.get("hd-sort-rules"));
+            rules.name_of(f.label()).map(str::to_owned).unwrap_or_else(|| f.label().to_owned())
+        } else {
+            f.label().to_owned()
+        }
+    }
+
     fn sidebar(&self, compact: bool, cx: &Context<Self>) -> Div {
         let p = self.look.palette;
         let mut filters = v_flex().id("filters").flex_1().min_h_0().overflow_y_scroll()
@@ -107,14 +116,15 @@ impl Downloads {
                         .text_color(p.secondary).child("File types")));
             }
             if count == 0 && !selected && ix > 0 && ix < STATES.len() { continue; }
-            let mut label = format!("{} · {count}", f.label());
+            let name = self.kind_label(f);
+            let mut label = format!("{name} · {count}");
             if ix < STATES.len() { label.push_str(&format!("   Ctrl+{}", ix + 1)); }
             filters = filters.child(button(("filter", ix), label, p).aria_selected(selected)
                 .w_full().h(rems(2.125)).relative()
                 .when(selected, |d| d.bg(p.selection).child(div().absolute().left_0().w(px(2.)).h(rems(1.)).rounded_full().bg(p.accent)))
                 .when(!compact, |d| d.px(space::SM).gap(space::SM).justify_start())
                 .child(Icon::new(glyph(f)).size(icon::MD).text_color(if selected { p.accent } else { p.secondary }))
-                .when(!compact, |d| d.child(div().flex_1().min_w_0().truncate().child(f.label()))
+                .when(!compact, |d| d.child(div().flex_1().min_w_0().truncate().child(name.clone()))
                     .child(ty::CAPTION.apply(div()).text_color(p.secondary).child(count.to_string())))
                 .on_click(cx.listener(move |v, _, window, cx| {
                     v.set_filter(f, cx);
@@ -142,7 +152,7 @@ impl Downloads {
         let p = self.look.palette;
         let label = if self.selected.len() > 1 { format!("{} selected", self.selected.len()) }
             else if self.filter == Filter::All { format!("Downloads · {}", self.visible.len()) }
-            else { format!("{} · {}", self.filter.label(), self.visible.len()) };
+            else { format!("{} · {}", self.kind_label(self.filter), self.visible.len()) };
         h_flex().id("toolbar").flex_shrink_0().px(space::LG).h(rems(3.25)).gap(space::SM)
             .border_b(BORDER).border_color(p.divider)
             .child(ty::LABEL.apply(div()).min_w_0().flex_1().truncate().child(label))

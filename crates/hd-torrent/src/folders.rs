@@ -4,6 +4,11 @@ use serde_json::Value;
 
 const LABELS: [&str; 5] = ["Videos", "Music", "Archives", "Programs", "Documents"];
 
+fn leaf_name(path: &str) -> String {
+    let trimmed = path.trim_end_matches(['/', '\\']);
+    trimmed.rsplit(['/', '\\']).next().filter(|s| !s.is_empty()).unwrap_or(trimmed).to_owned()
+}
+
 fn default_extensions(label: &str) -> &'static [&'static str] {
     match label {
         "Videos" => &["mp4", "mkv", "webm", "avi", "mov", "wmv", "m4v", "ts", "flv", "mpg"],
@@ -17,6 +22,7 @@ fn default_extensions(label: &str) -> &'static [&'static str] {
 #[derive(Clone, Debug)]
 pub struct Category {
     pub label: &'static str,
+    pub name: String,
     pub folder: String,
     pub extensions: Vec<String>,
 }
@@ -33,6 +39,7 @@ impl SortRules {
         for label in LABELS {
             rules.categories.push(Category {
                 label,
+                name: label.to_owned(),
                 folder: label.to_owned(),
                 extensions: default_extensions(label).iter().map(|s| (*s).to_owned()).collect(),
             });
@@ -63,6 +70,9 @@ impl SortRules {
                     .map(|s| s.trim().trim_start_matches('.').to_ascii_lowercase())
                     .filter(|s| !s.is_empty()).collect();
             }
+            category.name = entry.get("name").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| leaf_name(&category.folder));
         }
         rules.reindex();
         rules
@@ -73,6 +83,7 @@ impl SortRules {
         let mut map = serde_json::Map::new();
         for category in &self.categories {
             map.insert(category.label.to_owned(), serde_json::json!({
+                "name": category.name,
                 "folder": category.folder,
                 "extensions": category.extensions,
             }));
@@ -82,6 +93,10 @@ impl SortRules {
 
     pub fn categories(&self) -> &[Category] {
         &self.categories
+    }
+
+    pub fn name_of(&self, label: &str) -> Option<&str> {
+        self.categories.iter().find(|c| c.label == label).map(|c| c.name.as_str())
     }
 
     pub fn by_kind(&self, name: &str) -> Option<(&'static str, String)> {
