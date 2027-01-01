@@ -424,7 +424,7 @@ impl Render for ConfirmWindow {
                 .child(ty::CAPTION.apply(div()).text_color(if short { p.danger } else { p.secondary }).child(free)));
             let intro = rf_ui::motion::fade(0., 1., self.opened.elapsed(), motion::STANDARD, animate);
             if intro < 1. { window.request_animation_frame(); }
-            let mut start_row = h_flex().gap(space::XS);
+            let mut start_row = h_flex().flex_shrink_0().gap(space::XS);
             for start in [Start::Now, Start::Queue, Start::Paused] {
                 let word = start.label();
                 start_row = start_row.child(control(word, word, p, self.start == start).aria_selected(self.start == start)
@@ -435,7 +435,7 @@ impl Render for ConfirmWindow {
                     .child(fields.id("fields").min_h_0().px(pad).pt(space::SM).overflow_y_scroll().restrict_scroll_to_axis().track_scroll(&self.scroll))
                     .child(Scrollbar::vertical("confirm-scroll", &self.scroll, ScrollbarMode::Hover)))
                 .children(self.message.clone().map(|msg| ty::CAPTION.apply(div()).px(pad).text_color(p.danger).child(msg)))
-                .child(h_flex().flex_none().flex_wrap().items_center().gap(space::XS).px(pad).pb(space::SM)
+                .child(h_flex().flex_none().items_center().gap(space::XS).px(pad).pb(space::SM)
                     .child(start_row)
                     .child(div().flex_1())
                     .child(control("cancel", "Cancel", p, false).on_click(cx.listener(|s, _, window, cx| s.close(window, cx))))
