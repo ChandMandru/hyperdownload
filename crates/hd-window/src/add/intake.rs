@@ -118,11 +118,6 @@ impl Downloads {
                             .unwrap_or_else(|| "Torrent".to_owned());
                         v.show_sheet(name, Some(gid), window, cx);
                     }
-                    if v.confirm.is_none() && v.dialog.is_none() && v.sheet.is_none()
-                        && !v.loading && v.offline.is_none() && v.client.is_some()
-                        && let Some(prompt) = v.state.prompts.first().cloned() {
-                        v.open_prompt(prompt, window, cx);
-                    }
                 }).is_err() { break; }
                 cx.background_executor().timer(Duration::from_millis(500)).await;
             }
@@ -138,7 +133,7 @@ impl Downloads {
     }
 
     pub fn add(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.dialog.is_some() || self.confirm.is_some() || self.sheet.as_ref().is_some_and(|s| !s.read(cx).editable()) {
+        if self.dialog.is_some() || self.sheet.as_ref().is_some_and(|s| !s.read(cx).editable()) {
             if !text.is_empty() { self.incoming.push(text); }
             return;
         }

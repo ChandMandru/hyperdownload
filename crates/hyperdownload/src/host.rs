@@ -237,19 +237,21 @@ fn prompt(port: u16, token: &str, url: &str, msg: &Value) -> Value {
     }
     match call(port, token, "hd.promptDownload", vec![options]) {
         Ok(id) => {
-            show_window();
+            show_confirm(id.as_u64());
             json!({ "ok": true, "prompt": id })
         }
         Err(e) => json!({ "ok": false, "error": e }),
     }
 }
 
-/// Brings up the window (an already open one is raised by the second instance) so the confirmation dialog is seen.
-fn show_window() {
+/// Opens the standalone confirmation dialog window (its own floating window, no main window behind it).
+fn show_confirm(id: Option<u64>) {
     let Ok(exe) = std::env::current_exe() else { return };
     let window = exe.with_file_name("hyperdownload-window.exe");
     if !window.is_file() { return; }
     let mut cmd = std::process::Command::new(window);
+    cmd.arg("--confirm");
+    if let Some(id) = id { cmd.arg(id.to_string()); }
     cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     #[cfg(windows)]
     {

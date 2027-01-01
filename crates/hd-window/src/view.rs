@@ -459,7 +459,7 @@ impl Render for Downloads {
             .font_family(cx.global::<rf_ui::Theme>().font_family.clone())
             .on_key_down(cx.listener(Self::key))
             .capture_action(cx.listener(|v, edit: &rf_ui::input::Edit, window, cx| {
-                if *edit == rf_ui::input::Edit::Paste && v.dialog.is_none() && v.confirm.is_none()
+                if *edit == rf_ui::input::Edit::Paste && v.dialog.is_none()
                     && let Some(text) = crate::add::clipboard(cx)
                     && (v.sheet.is_none() || crate::add::batch::parse(&text).iter().any(|l| l.kind == crate::add::batch::Kind::File)) {
                     cx.stop_propagation();
@@ -481,7 +481,6 @@ impl Render for Downloads {
             .children(self.more_menu(window, cx))
             .children(self.dialog.clone())
             .children(self.sheet.clone())
-            .children(self.confirm.clone())
             .when(self.dragging, |d| d.child(v_flex().id("drop-target").absolute().inset_0().occlude().items_center().justify_center()
                 .on_drop(cx.listener(Self::dropped))
                 .on_file_drop_exit(cx.listener(|v, _, _, cx| { v.dragging = false; cx.notify(); }))
