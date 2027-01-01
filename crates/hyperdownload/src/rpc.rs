@@ -127,6 +127,7 @@ fn add_options(options: &Value) -> AddOptions {
     AddOptions {
         dir: opt_str(options, "dir").map(PathBuf::from),
         sort_by_kind: flag(options, "hd-sort-by-kind"),
+        sort_rules: None,
         use_suggested: false,
         paused: flag(options, "pause"),
         preview: flag(options, "hd-preview"),
@@ -146,6 +147,9 @@ fn destination(hub: &Hub, options: &Value) -> AddOptions {
     if add.dir.is_none() {
         add.dir = Some(hub.options.folder(&hub.downloads));
         if options.get("hd-sort-by-kind").is_none() { add.sort_by_kind = hub.options.sort_by_kind(); }
+    }
+    if add.sort_by_kind {
+        add.sort_rules = Some(Arc::new(hub.options.sort_rules()));
     }
     add
 }
@@ -221,7 +225,7 @@ async fn call_method(hub: &Arc<Hub>, method: &str, params: &[Value]) -> Result<V
             let mut dir = add.dir.unwrap_or_else(|| hub.downloads.clone());
             if add.sort_by_kind {
                 let name = opt_str(options, "out").or_else(|| hd_engine::names::from_url(&uri));
-                if let Some(kind) = name.as_deref().and_then(hd_torrent::folders::by_kind) { dir.push(kind); }
+                if let Some((_, folder)) = name.as_deref().and_then(|n| hub.options.sort_rules().by_kind(n)) { dir.push(folder); }
             }
             let _ = hub::ensure_dir(&dir);
             // aria2's "checksum=sha-256=<hex>"

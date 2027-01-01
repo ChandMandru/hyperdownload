@@ -2,7 +2,7 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 #[path = "../../hd-torrent/src/folders.rs"]
-mod folders;
+pub(crate) mod folders;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Filter {
@@ -27,6 +27,10 @@ impl Filter {
 
     pub fn kind(name: &str) -> Self {
         folders::by_kind(name).and_then(|label| KINDS.into_iter().find(|k| k.label() == label)).unwrap_or(Other)
+    }
+
+    fn kind_with(name: &str, rules: &folders::SortRules) -> Self {
+        rules.by_kind(name).and_then(|(label, _)| KINDS.into_iter().find(|k| k.label() == label)).unwrap_or(Other)
     }
 }
 
@@ -105,7 +109,12 @@ fn leaf(s: &str) -> &str {
 }
 
 impl Row {
+    #[cfg(test)]
     fn parse(v: &Value) -> Option<Self> {
+        Self::parse_with(v, &folders::SortRules::defaults())
+    }
+
+    fn parse_with(v: &Value, rules: &folders::SortRules) -> Option<Self> {
         let gid = v["gid"].as_str()?.to_owned();
         let torrent = v["hdKind"] == "torrent";
         let total = num(&v["totalLength"]);
@@ -140,7 +149,7 @@ impl Row {
         let name = if name.is_empty() { if torrent { "Torrent" } else { "Download" } } else { name };
         let folder = v["dir"].as_str().unwrap_or_default().to_owned();
         let search = format!("{name}\n{raw}\n{host}\n{folder}").to_lowercase();
-        let kind = if torrent && num(&v["hdMainFile"]) > 0 { Videos } else { Filter::kind(raw) };
+        let kind = if torrent && num(&v["hdMainFile"]) > 0 { Videos } else { Filter::kind_with(raw, rules) };
         let bar = match state {
             Finished | Seeding | Failed => Bar::None,
             Downloading if v["status"] == "waiting" => Bar::Searching,
@@ -265,6 +274,7 @@ impl Snapshot {
         let disk = v["disk"]["free"].as_u64().map(|free| {
             format!("{} {} free", v["disk"]["drive"].as_str().unwrap_or_default(), bytes(free))
         });
+        let rules = folders::SortRules::from_json(v["options"].get("hd-sort-rules"));
         Ok(Self {
             options: v["options"].clone(),
             players: v["players"].clone(),
@@ -273,7 +283,7 @@ impl Snapshot {
             slow: v["options"]["hd-slow-mode"] == "true",
             concurrent: num(&v["options"]["max-concurrent-downloads"]),
             rates: crate::limits::RATES.map(|(key, _, default)| v["options"].get(key).map_or(default, num)),
-            rows: downloads.iter().filter_map(Row::parse).collect(),
+            rows: downloads.iter().filter_map(|d| Row::parse_with(d, &rules)).collect(),
             open_links: v["options"]["hd-open-windows-links"] != "false",
             offer_clipboard: v["options"]["hd-offer-clipboard"] == "true",
             notify_started: v["options"]["hd-notify-started"] != "false",

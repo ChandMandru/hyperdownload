@@ -116,6 +116,10 @@ impl Options {
         boolean(&self.0.lock().unwrap()["hd-sort-by-kind"]) == Some(true)
     }
 
+    pub fn sort_rules(&self) -> hd_torrent::folders::SortRules {
+        hd_torrent::folders::SortRules::from_json(self.0.lock().unwrap().get("hd-sort-rules"))
+    }
+
     pub fn torrents_enabled(&self) -> bool {
         boolean(&self.0.lock().unwrap()["hd-torrents"]).unwrap_or(true)
     }
@@ -146,6 +150,7 @@ impl Options {
             options[key] = json!(values[key].as_str().unwrap_or(default));
         }
         if let Some(dir) = values["dir"].as_str().filter(|s| !s.is_empty()) { options["dir"] = json!(dir); }
+        options["hd-sort-rules"] = hd_torrent::folders::SortRules::from_json(values.get("hd-sort-rules")).to_json();
         options["max-connection-per-server"] = options[SPLIT].clone();
         options
     }
@@ -203,6 +208,9 @@ impl Options {
                 return Err("Enter a two or three letter language code.".into());
             }
             next["hd-subtitle-language"] = json!(code.to_ascii_lowercase());
+        }
+        if let Some(value) = changes.get("hd-sort-rules") {
+            next["hd-sort-rules"] = hd_torrent::folders::SortRules::from_json(Some(value)).to_json();
         }
         let mut seed = changes.clone();
         if seed.get("seed-time").is_some_and(|v| v.is_null() || v == "") {
@@ -355,5 +363,32 @@ mod tests {
         let restored = Options::read(dir.path());
         assert!(!restored.torrents_enabled());
         assert_eq!(restored.export(json!({}))["hd-torrents"], "false");
+    }
+
+    #[test]
+    fn sort_rules_round_trip_and_fall_back_to_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = Options::read(dir.path());
+        let defaults = options.sort_rules();
+        assert_eq!(defaults.by_kind("clip.mp4"), Some(("Videos", "Videos".to_owned())));
+        assert_eq!(defaults.by_kind("photo.png"), None);
+
+        let custom = json!({
+            "Videos": { "folder": "Movies", "extensions": ["mp4", "divx"] },
+            "Documents": { "folder": "Docs/PDF", "extensions": ["pdf", "odt"] },
+        });
+        options.change(dir.path(), &json!({"hd-sort-rules": custom})).unwrap();
+        let restored = Options::read(dir.path());
+        let rules = restored.sort_rules();
+        assert_eq!(rules.by_kind("film.DIVX"), Some(("Videos", "Movies".to_owned())));
+        assert_eq!(rules.by_kind("scan.pdf"), Some(("Documents", "Docs/PDF".to_owned())));
+        // An extension removed from its category no longer sorts at all.
+        assert_eq!(rules.by_kind("song.mkv"), None);
+        assert!(restored.export(json!({})).get("hd-sort-rules").is_some());
+
+        // Malformed values fall back to the defaults.
+        std::fs::write(dir.path().join("options.json"), json!({"hd-sort-rules": "nope"}).to_string()).unwrap();
+        let malformed = Options::read(dir.path());
+        assert_eq!(malformed.sort_rules().by_kind("a.mp4"), Some(("Videos", "Videos".to_owned())));
     }
 }
