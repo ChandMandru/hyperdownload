@@ -293,7 +293,11 @@ impl Snapshot {
             let group = |r: &Row| match r.group() {
                 Downloading => 0, Queued => 1, Paused => 2, Failed => 3, _ => 4,
             };
-            let section = if filter == All { group(a).cmp(&group(b)) } else { std::cmp::Ordering::Equal };
+            let section = if filter == All || KINDS.contains(&filter) {
+                group(a).cmp(&group(b))
+            } else {
+                std::cmp::Ordering::Equal
+            };
             if matches!(filter, All | Queued) && a.state == Queued && b.state == Queued {
                 return a.position.unwrap_or(u64::MAX).cmp(&b.position.unwrap_or(u64::MAX));
             }
@@ -417,7 +421,7 @@ mod tests {
     }
 
     #[test]
-    fn sorting_keeps_sections_and_a_kind_filter_is_flat() {
+    fn sorting_groups_sections_in_all_and_kind_filters() {
         let s = Snapshot::parse(&json!({"downloads":[
             {"gid":"1", "status":"complete", "hdKind":"torrent", "hdMainFile":"1", "hdTitle":"A"},
             {"gid":"2", "status":"active", "hdKind":"torrent", "hdMainFile":"2", "hdTitle":"C",
@@ -426,7 +430,7 @@ mod tests {
              "totalLength":"100", "completedLength":"90", "downloadSpeed":"3"}
         ]})).unwrap();
         assert_eq!(s.visible(All, "", Sort::Name), vec![2, 1, 0]);
-        assert_eq!(s.visible(Videos, "", Sort::Name), vec![0, 2, 1]);
+        assert_eq!(s.visible(Videos, "", Sort::Name), vec![2, 1, 0]);
         assert_eq!(s.visible(Downloading, "", Sort::Progress), vec![2, 1]);
         assert_eq!(s.visible(Downloading, "", Sort::Speed), vec![1, 2]);
         assert_eq!(s.visible(Downloading, "", Sort::Size), vec![1, 2]);
