@@ -201,13 +201,10 @@ fn add(p: &Places, msg: &Value) -> Value {
     if let Some(f) = msg.get("finalUrl").and_then(Value::as_str).filter(|f| *f != url) {
         options["hd-fallback-uri"] = json!(f);
     }
+    // (browser downloads stay in the window's own list; not handed to rustyfiles' Status Center,
+    // which clears a finished download from the shared engine, so it would vanish from here too)
     match call(port, &token, "aria2.addUri", vec![json!([url]), options]) {
-        Ok(gid) => {
-            if let Some(g) = gid.as_str() {
-                show_in_rustyfiles(p, g);
-            }
-            json!({ "ok": true, "gid": gid })
-        }
+        Ok(gid) => json!({ "ok": true, "gid": gid }),
         Err(e) => json!({ "ok": false, "error": e }),
     }
 }
