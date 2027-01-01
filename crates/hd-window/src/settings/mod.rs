@@ -29,6 +29,7 @@ const ROWS: &[Row] = &[
     (Folders, "Folders by file type", "Choose which file endings go to which folder and rename the folders."),
     (Switch("hd-open-windows-links", true), "Open the window for links from Windows", "Show the Add sheet for magnet links and .torrent files."),
     (Switch("hd-offer-clipboard", false), "Offer links from the clipboard", "Show a suggestion when you return to the window."),
+    (Switch("hd-confirm-downloads", false), "Open download dialog before downloading", "Show the file name and folder dialog when the browser extension catches a download."),
     #[cfg(windows)]
     (Switch("hd-start-with-windows", false), "Start with Windows", "Start the engine in the background when you sign in."),
     (Heading(I::Gauge), "Connections", ""),

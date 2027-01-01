@@ -183,6 +183,9 @@ fn add(p: &Places, msg: &Value) -> Value {
         Ok(r) => r,
         Err(e) => return json!({ "ok": false, "error": e }),
     };
+    if crate::options::Options::read(&p.data).confirm_downloads() {
+        return prompt(port, &token, url, msg);
+    }
     let mut headers = Vec::new();
     if let Some(c) = msg.get("cookie").and_then(Value::as_str).filter(|c| !c.is_empty()) {
         headers.push(json!(format!("Cookie: {c}")));
@@ -207,6 +210,56 @@ fn add(p: &Places, msg: &Value) -> Value {
         Ok(gid) => json!({ "ok": true, "gid": gid }),
         Err(e) => json!({ "ok": false, "error": e }),
     }
+}
+
+/// Hands the download to the window to confirm first, and brings the window up.
+fn prompt(port: u16, token: &str, url: &str, msg: &Value) -> Value {
+    let mut options = json!({ "url": url });
+    if let Some(n) = msg.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()) {
+        options["name"] = json!(n);
+    } else if let Some(n) = hd_engine::names::from_url(url) {
+        options["name"] = json!(n);
+    }
+    if let Some(f) = msg.get("finalUrl").and_then(Value::as_str).filter(|f| !f.is_empty() && *f != url) {
+        options["finalUrl"] = json!(f);
+    }
+    if let Some(r) = msg.get("referer").and_then(Value::as_str).filter(|r| !r.is_empty()) {
+        options["referer"] = json!(r);
+    }
+    if let Some(c) = msg.get("cookie").and_then(Value::as_str).filter(|c| !c.is_empty()) {
+        options["cookie"] = json!(c);
+    }
+    if let Some(ua) = msg.get("userAgent").and_then(Value::as_str).filter(|u| !u.is_empty()) {
+        options["userAgent"] = json!(ua);
+    }
+    if let Some(size) = msg.get("size").and_then(Value::as_u64).filter(|s| *s > 0) {
+        options["size"] = json!(size);
+    }
+    match call(port, token, "hd.promptDownload", vec![options]) {
+        Ok(id) => {
+            show_window();
+            json!({ "ok": true, "prompt": id })
+        }
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
+}
+
+/// Brings up the window (an already open one is raised by the second instance) so the confirmation dialog is seen.
+fn show_window() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let window = exe.with_file_name("hyperdownload-window.exe");
+    if !window.is_file() { return; }
+    let mut cmd = std::process::Command::new(window);
+    cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const DETACHED: u32 = 0x0800_0000 | 0x0000_0008;
+        const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+        if cmd.creation_flags(DETACHED | CREATE_BREAKAWAY_FROM_JOB).spawn().is_ok() { return; }
+        cmd.creation_flags(DETACHED);
+    }
+    let _ = cmd.spawn();
 }
 
 /// Answers the browser's messages until it closes the pipe.

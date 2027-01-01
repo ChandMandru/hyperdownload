@@ -3,6 +3,7 @@
 mod add;
 mod bars;
 mod client;
+mod confirm;
 mod detail;
 mod downloads;
 mod glass;

@@ -266,6 +266,20 @@ pub struct Snapshot {
     pub notify_finished: bool,
     pub torrents_only: bool,
     pub show_tray: bool,
+    pub prompts: Vec<DownloadPrompt>,
+}
+
+/// A browser download waiting for the user's confirmation in the dialog.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DownloadPrompt {
+    pub id: u64,
+    pub url: String,
+    pub final_url: Option<String>,
+    pub name: Option<String>,
+    pub referer: Option<String>,
+    pub cookie: Option<String>,
+    pub user_agent: Option<String>,
+    pub size: Option<u64>,
 }
 
 impl Snapshot {
@@ -291,6 +305,20 @@ impl Snapshot {
             torrents_only: v["options"]["hd-notify-torrents-only"] == "true",
             show_tray: v["options"]["hd-show-tray"] == "true",
             down: num(&v["stat"]["downloadSpeed"]), up: num(&v["stat"]["uploadSpeed"]), disk,
+            prompts: v["prompts"].as_array().into_iter().flatten().filter_map(|p| {
+                let id = p["id"].as_u64()?;
+                let url = p["url"].as_str().filter(|s| !s.is_empty())?.to_owned();
+                let text = |key: &str| p[key].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
+                Some(DownloadPrompt {
+                    id, url,
+                    final_url: text("finalUrl"),
+                    name: text("name"),
+                    referer: text("referer"),
+                    cookie: text("cookie"),
+                    user_agent: text("userAgent"),
+                    size: p["size"].as_u64(),
+                })
+            }).collect(),
         })
     }
 

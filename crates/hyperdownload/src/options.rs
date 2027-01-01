@@ -7,11 +7,12 @@ const OPEN: &str = "hd-open-windows-links";
 const OFFER: &str = "hd-offer-clipboard";
 const SLOW: &str = "hd-slow-mode";
 const START: &str = "hd-start-with-windows";
-const SWITCHES: [(&str, bool); 19] = [
+const SWITCHES: [(&str, bool); 20] = [
     (OPEN, true), (OFFER, false), (SLOW, false),
     ("hd-notify-started", true), ("hd-notify-finished", true),
     ("hd-notify-torrents-only", false), ("hd-show-tray", false),
     (START, false), ("hd-sort-by-kind", false), ("hd-ask-files", true), ("hd-torrents", true),
+    ("hd-confirm-downloads", false),
     ("hd-passthrough", false), ("hd-remember-position", true),
     ("hd-directlook", false), ("hd-video-sites", false),
     ("enable-dht", true), ("bt-enable-lpd", true),
@@ -122,6 +123,10 @@ impl Options {
 
     pub fn torrents_enabled(&self) -> bool {
         boolean(&self.0.lock().unwrap()["hd-torrents"]).unwrap_or(true)
+    }
+
+    pub fn confirm_downloads(&self) -> bool {
+        boolean(&self.0.lock().unwrap()["hd-confirm-downloads"]) == Some(true)
     }
 
     pub fn apply(&self, engine: &hd_torrent::engine::Engine, seeding: &hd_torrent::seeding::Seeding) {
@@ -363,6 +368,18 @@ mod tests {
         let restored = Options::read(dir.path());
         assert!(!restored.torrents_enabled());
         assert_eq!(restored.export(json!({}))["hd-torrents"], "false");
+    }
+
+    #[test]
+    fn confirm_downloads_defaults_off_and_persists() {
+        let dir = tempfile::tempdir().unwrap();
+        let defaults = Options::read(dir.path());
+        assert!(!defaults.confirm_downloads());
+        assert_eq!(defaults.export(json!({}))["hd-confirm-downloads"], "false");
+        defaults.change(dir.path(), &json!({"hd-confirm-downloads": true})).unwrap();
+        let restored = Options::read(dir.path());
+        assert!(restored.confirm_downloads());
+        assert_eq!(restored.export(json!({}))["hd-confirm-downloads"], "true");
     }
 
     #[test]

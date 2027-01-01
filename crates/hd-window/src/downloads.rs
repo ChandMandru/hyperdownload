@@ -26,6 +26,7 @@ pub struct Downloads {
     pub places: Places,
     pub client: Option<Client>,
     pub sheet: Option<Entity<crate::add::Sheet>>,
+    pub confirm: Option<Entity<crate::confirm::ConfirmPrompt>>,
     pub incoming: Vec<String>,
     pub offer_clipboard: bool,
     pub banner: Option<String>,
@@ -98,7 +99,7 @@ impl Downloads {
         let mut view = Self {
             page: Page::Downloads, settings: crate::settings::Settings::new(window, cx),
             placement, wide_detail, pane: None, history: Default::default(),
-            sheet: None, incoming: vec![], offer_clipboard: false, banner: None, seen: HashSet::new(), dragging: false,
+            sheet: None, confirm: None, incoming: vec![], offer_clipboard: false, banner: None, seen: HashSet::new(), dragging: false,
             places, client: None, look, glass: crate::glass::Glass::new(window), glass_watch: None, focus, search,
             logo: Arc::new(Image::from_bytes(ImageFormat::PNG, include_bytes!("../../../assets/hyperdownload-256.png").to_vec())),
             state: Snapshot::default(), offline: None, error: None, busy: false, revision: 0, dialog: None,
@@ -202,6 +203,7 @@ impl Downloads {
         self.selected.clear();
         self.cursor = None;
         self.dialog = None;
+        self.confirm = None;
         self.state = Snapshot::default();
         self.rebuild(true, cx);
     }
@@ -213,6 +215,9 @@ impl Downloads {
             let layout_changed = moved || self.state.rows.len() != state.rows.len() ||
                 self.state.rows.iter().zip(&state.rows).any(|(a, b)| a.gid != b.gid || a.state != b.state || a.choice != b.choice);
             self.state = state;
+            if self.confirm.as_ref().is_some_and(|c| !self.state.prompts.iter().any(|p| p.id == c.read(cx).prompt_id())) {
+                self.confirm = None;
+            }
             if let Some((gid, _)) = &self.more && !self.state.rows.iter().any(|r| &r.gid == gid && crate::limits::can_limit(r)) {
                 self.more = None;
             }
@@ -357,7 +362,7 @@ impl Downloads {
     }
 
     pub fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.dialog.is_some() || self.sheet.is_some() { return; }
+        if self.dialog.is_some() || self.sheet.is_some() || self.confirm.is_some() { return; }
         let k = &event.keystroke;
         let m = k.modifiers;
         if m.alt && !m.control && matches!(k.key.as_str(), "up" | "down") && self.page == Page::Downloads {
