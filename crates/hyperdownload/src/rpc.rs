@@ -173,6 +173,9 @@ pub(crate) async fn dispatch(hub: &Arc<Hub>, method: &str, params: &[Value]) -> 
 }
 
 fn add_torrent(hub: &Hub, source: AddSource, options: &Value) -> Result<Value, Fail> {
+    if !hub.options.torrents_enabled() {
+        return Err(bad("Torrents are turned off in Settings."));
+    }
     let seed = Overrides::from_options(options).map_err(bad)?;
     let rate = crate::options::job_rate(options).map_err(bad)?;
     let key = hub.torrent.add_with(source, destination(hub, options));
@@ -889,6 +892,30 @@ mod state_tests {
         assert_eq!(dispatch(&hub, "aria2.unpause", std::slice::from_ref(&id)).await.unwrap(), id);
         assert!(swarm::wait_for(10, failed).await);
         assert_eq!(hub.limit(gid), 64 << 10);
+        engine.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn turning_torrents_off_refuses_new_torrents_and_magnets() {
+        use hd_torrent::engine::{Engine, EngineConfig, StorageMode};
+        let _lock = swarm::engine_lock().await;
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().to_path_buf();
+        let downloads = data.join("downloads");
+        let engine = Engine::start(EngineConfig {
+            data_dir: data.clone(), default_download_dir: downloads.clone(), storage: StorageMode::Disk, listen_port: 0,
+            ..Default::default()
+        }, Arc::new(|_| {})).await.unwrap();
+        let hub = Arc::new(Hub::new("test".into(), data.clone(), downloads, engine.clone()));
+        assert!(hub.options.torrents_enabled());
+        hub.options.change(&data, &json!({"hd-torrents": false})).unwrap();
+        assert!(!hub.options.torrents_enabled());
+        assert!(add_torrent(&hub, AddSource::Url("magnet:?xt=urn:btih:00".into()), &json!({})).is_err());
+        let reply = handle(&hub, json!({"id":1,"method":"aria2.addTorrent","params":["token:test","AA=="]})).await;
+        assert_eq!(reply["error"]["message"], "Torrents are turned off in Settings.");
+        // Web downloads keep working while torrents are off.
+        let gid = dispatch(&hub, "aria2.addUri", &[json!(["https://example.org/file.bin"]), json!({"pause":true})]).await.unwrap();
+        assert!(gid.as_str().is_some());
         engine.shutdown().await;
     }
 

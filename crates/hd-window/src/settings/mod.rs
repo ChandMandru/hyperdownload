@@ -34,6 +34,7 @@ const ROWS: &[Row] = &[
     (Limits, "Speed and queue", "Set downloads at once, download and upload limits, and slow mode speeds."),
     (Switch("hd-slow-mode", false), "Slow mode", "Use the slower pair of limits. Press Ctrl+L to switch."),
     (Heading(I::Magnet), "Torrents", ""),
+    (Switch("hd-torrents", true), "Torrents", "Download torrents and magnet links. Turn off to use only web downloads."),
     (Switch("hd-ask-files", true), "Ask which files to download", "Show the file list before downloading. When off, use the suggested files."),
     (Edit("seed-ratio"), "Seeding ratio", "Stop sharing at this upload-to-download ratio. Use 0 for no ratio limit."),
     (Edit("seed-time"), "Seeding time", "Minutes after completion. Leave blank for no time limit or enter 0 to stop immediately."),

@@ -7,11 +7,11 @@ const OPEN: &str = "hd-open-windows-links";
 const OFFER: &str = "hd-offer-clipboard";
 const SLOW: &str = "hd-slow-mode";
 const START: &str = "hd-start-with-windows";
-const SWITCHES: [(&str, bool); 18] = [
+const SWITCHES: [(&str, bool); 19] = [
     (OPEN, true), (OFFER, false), (SLOW, false),
     ("hd-notify-started", true), ("hd-notify-finished", true),
     ("hd-notify-torrents-only", false), ("hd-show-tray", false),
-    (START, false), ("hd-sort-by-kind", false), ("hd-ask-files", true),
+    (START, false), ("hd-sort-by-kind", false), ("hd-ask-files", true), ("hd-torrents", true),
     ("hd-passthrough", false), ("hd-remember-position", true),
     ("hd-directlook", false), ("hd-video-sites", false),
     ("enable-dht", true), ("bt-enable-lpd", true),
@@ -114,6 +114,10 @@ impl Options {
 
     pub fn sort_by_kind(&self) -> bool {
         boolean(&self.0.lock().unwrap()["hd-sort-by-kind"]) == Some(true)
+    }
+
+    pub fn torrents_enabled(&self) -> bool {
+        boolean(&self.0.lock().unwrap()["hd-torrents"]).unwrap_or(true)
     }
 
     pub fn apply(&self, engine: &hd_torrent::engine::Engine, seeding: &hd_torrent::seeding::Seeding) {
@@ -338,5 +342,18 @@ mod tests {
             assert_eq!(exported[key], "false", "persisted for {key}");
             assert!(!restored.flag(key, true), "flag persisted for {key}");
         }
+    }
+
+    #[test]
+    fn torrents_can_be_turned_off_globally() {
+        let dir = tempfile::tempdir().unwrap();
+        let defaults = Options::read(dir.path());
+        assert!(defaults.torrents_enabled());
+        assert_eq!(defaults.export(json!({}))["hd-torrents"], "true");
+
+        defaults.change(dir.path(), &json!({"hd-torrents": false})).unwrap();
+        let restored = Options::read(dir.path());
+        assert!(!restored.torrents_enabled());
+        assert_eq!(restored.export(json!({}))["hd-torrents"], "false");
     }
 }
