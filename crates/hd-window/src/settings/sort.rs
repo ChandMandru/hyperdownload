@@ -2,13 +2,14 @@ use gpui::*;
 use rf_ui::dialog::{Colors, Dialog, Form};
 use rf_ui::input::{Input, InputState};
 use rf_ui::scrollbar::ScrollbarMode;
-use rf_ui::tokens::{radius, space, typography as ty};
-use rf_ui::{h_flex, v_flex};
+use rf_ui::tokens::{icon, radius, space, typography as ty};
+use rf_ui::{h_flex, v_flex, Icon, IconName as I};
 use serde_json::{Value, json};
 
 use crate::downloads::Downloads;
 use crate::look::Palette;
 use crate::model::folders::SortRules;
+use crate::view::button;
 
 struct RuleField {
     label: &'static str,
@@ -56,14 +57,38 @@ impl Form for SortEditor {
                 .child(div().w(rems(6.)).child(caption("File type")))
                 .child(div().flex_1().min_w_0().child(caption("Folder")))
                 .child(div().flex_1().min_w_0().child(caption("File endings"))));
-        for rule in &self.rules {
+        for (i, rule) in self.rules.iter().enumerate() {
             let folder_focused = rule.folder.focus_handle(cx).is_focused(window);
             let ext_focused = rule.extensions.focus_handle(cx).is_focused(window);
+            let folder_entity = rule.folder.clone();
+            let label = rule.label;
+            let pick = button(("pick-folder", i), format!("Choose {label} folder"), p)
+                .size(rems(2.)).flex_shrink_0()
+                .child(Icon::new(I::FolderOpen).size(icon::MD).text_color(p.secondary))
+                .on_click(cx.listener(move |_, _, window, cx| {
+                    let result = cx.prompt_for_paths(PathPromptOptions {
+                        files: false, directories: true, multiple: false,
+                        prompt: Some(format!("Choose {label} folder").into()),
+                    });
+                    let entity = folder_entity.downgrade();
+                    cx.spawn_in(window, async move |_, cx| {
+                        let result = result.await;
+                        let _ = entity.update_in(cx, |input, window, cx| {
+                            if let Ok(Ok(Some(paths))) = result {
+                                if let Some(path) = paths.first() {
+                                    input.set_value(path.to_string_lossy().into_owned(), window, cx);
+                                }
+                            }
+                        });
+                    }).detach();
+                }));
             body = body.child(h_flex().flex_none().gap(space::SM)
-                .child(div().w(rems(6.)).child(ty::LABEL.apply(div()).child(rule.label)))
-                .child(div().flex_1().min_w_0().child(Input::new(&rule.folder, |_, _, _, _| {}).appearance(false)
-                    .rounded(radius::SMALL).bg(p.content).h(rems(2.)).border(px(2.))
-                    .border_color(if folder_focused { p.accent } else { p.border })))
+                .child(div().w(rems(6.)).child(ty::LABEL.apply(div()).child(label)))
+                .child(h_flex().flex_1().min_w_0().gap(space::XS)
+                    .child(div().flex_1().min_w_0().child(Input::new(&rule.folder, |_, _, _, _| {}).appearance(false)
+                        .rounded(radius::SMALL).bg(p.content).h(rems(2.)).border(px(2.))
+                        .border_color(if folder_focused { p.accent } else { p.border })))
+                    .child(pick))
                 .child(div().flex_1().min_w_0().child(Input::new(&rule.extensions, |_, _, _, _| {}).appearance(false)
                     .rounded(radius::SMALL).bg(p.content).h(rems(2.)).border(px(2.))
                     .border_color(if ext_focused { p.accent } else { p.border }))));

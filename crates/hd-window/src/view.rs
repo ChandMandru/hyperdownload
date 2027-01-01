@@ -394,7 +394,7 @@ impl Downloads {
         let panel = v_flex().relative().h_full().min_w_0().flex_1().bg(p.content)
             .child(self.toolbar(cx))
             .children(self.error_banner(cx))
-            .when(sections && !self.visible.is_empty(), |d| d.child(self.section_heading(false, cx)))
+            .when(sections, |d| d.child(self.section_heading(false, cx)))
             .child(v_flex().id("downloads").track_focus(&self.focus).role(Role::List).aria_label("Downloads")
                 .relative().flex_1().min_h_0().overflow_hidden().border(px(2.)).border_color(transparent_black())
                 .when(self.cursor.is_none(), |d| d.focus_visible(|s| s.border_color(p.accent)))
