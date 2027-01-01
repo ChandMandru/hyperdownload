@@ -129,10 +129,10 @@ fn run_confirm(dir: PathBuf, places: client::Places, fallback: String, prompt_id
         let dark = rf_ui::theme::dark(cx.window_appearance());
         let look = look::Look::resolve(initial.as_deref(), &fallback, dark, None);
         look.install(cx);
-        let bounds = WindowBounds::Windowed(Bounds::centered(None, size(px(560.), px(510.)), cx));
+        let bounds = WindowBounds::Windowed(Bounds::centered(None, size(px(520.), px(370.)), cx));
         let options = WindowOptions {
             window_bounds: Some(bounds),
-            window_min_size: Some(size(px(420.), px(360.))),
+            window_min_size: Some(size(px(420.), px(330.))),
             window_background: look.background(false),
             is_resizable: false,
             is_minimizable: false,

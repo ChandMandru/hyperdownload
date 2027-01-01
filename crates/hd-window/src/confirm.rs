@@ -385,16 +385,15 @@ impl Render for ConfirmWindow {
             let folder_focused = self.folder.focus_handle(cx).is_focused(window);
             let url_border = if url_focused { p.accent } else { p.border };
             let mut fields = v_flex().gap(space::SM);
-            // "Filename" label before the filename input box
-            fields = fields.child(v_flex().flex_none().gap(space::XS)
-                .child(ty::LABEL.apply(div()).child("Filename"))
-                .child(div().min_w_0().child(Input::new(&self.name, |_, _, _, _| {}).appearance(false)
+            // Labels sit to the left of their inputs.
+            fields = fields.child(h_flex().flex_none().items_center().gap(space::SM)
+                .child(div().w(rems(5.)).flex_shrink_0().child(ty::LABEL.apply(div()).child("Filename")))
+                .child(div().min_w_0().flex_1().child(Input::new(&self.name, |_, _, _, _| {}).appearance(false)
                     .rounded(radius::SMALL).bg(p.content).h(rems(2.)).border(px(2.))
                     .border_color(if name_focused { p.accent } else { p.border }))));
-            // URL instead of "Links, one per line"
-            fields = fields.child(v_flex().flex_none().gap(space::XS)
-                .child(ty::LABEL.apply(div()).child("URL"))
-                .child(div().rounded(radius::SMALL).border(BORDER).border_color(url_border)
+            fields = fields.child(h_flex().flex_none().items_start().gap(space::SM)
+                .child(div().w(rems(5.)).flex_shrink_0().pt(px(4.)).child(ty::LABEL.apply(div()).child("URL")))
+                .child(div().min_w_0().flex_1().rounded(radius::SMALL).border(BORDER).border_color(url_border)
                     .child(Textarea::dialog(&self.url, |_, _, _, _| {}, p.content, Some(url_border)))));
             let file_size = self.prompt.as_ref().and_then(|p| p.size).unwrap_or(0);
             let short = self.free.is_some_and(|free| file_size > free);
@@ -406,21 +405,23 @@ impl Render for ConfirmWindow {
             };
             let directory = self.folder.read(cx).value();
             let absolute = std::path::Path::new(directory.as_str()).is_absolute();
-            fields = fields.child(v_flex().flex_none().gap(space::XS).border_t(BORDER).border_color(p.divider).pt(space::SM)
-                .child(h_flex().flex_wrap().gap(space::XS).justify_between()
-                    .child(ty::LABEL.apply(div()).child("Save to"))
-                    .child(ty::CAPTION.apply(div()).text_color(if short { p.danger } else { p.secondary }).child(free)))
-                .child(h_flex().gap(space::XS)
+            fields = fields.child(v_flex().flex_none().gap(space::XXS)
+                .child(h_flex().flex_none().items_center().gap(space::SM)
+                    .child(div().w(rems(5.)).flex_shrink_0().child(ty::LABEL.apply(div()).child("Save to")))
                     .child(div().min_w_0().flex_1().child(Input::new(&self.folder, |_, _, _, _| {}).appearance(false)
                         .rounded(radius::SMALL).bg(p.content).h(rems(2.)).border(px(2.))
                         .border_color(if folder_focused { p.accent } else { p.border })))
-                    .child(button("folder", "Choose folder", p).size(rems(2.)).child(Icon::new(I::FolderOpen).size(icon::MD))
+                    .child(button("folder", "Choose folder", p).size(rems(2.)).flex_shrink_0()
+                        .child(Icon::new(I::FolderOpen).size(icon::MD))
                         .on_click(cx.listener(|s, _, window, cx| s.browse(window, cx)))))
-                .when(!absolute, |d| d.child(ty::CAPTION.apply(div()).text_color(p.danger).child("Enter a full folder path.")))
-                .child(h_flex().child(button("kind", "Use subfolders by file type", p).h(rems(2.)).aria_selected(self.by_kind)
+                .when(!absolute, |d| d.child(ty::CAPTION.apply(div()).text_color(p.danger).child("Enter a full folder path."))));
+            fields = fields.child(h_flex().flex_none().items_center().gap(space::SM)
+                .child(button("kind", "Use subfolders by file type", p).h(rems(2.)).aria_selected(self.by_kind)
                     .child(Icon::new(if self.by_kind { I::SquareCheck } else { I::Square }).size(icon::MD))
                     .child("Group by file type")
-                    .on_click(cx.listener(|s, _, _, cx| { s.by_kind ^= true; cx.notify(); })))));
+                    .on_click(cx.listener(|s, _, _, cx| { s.by_kind ^= true; cx.notify(); })))
+                .child(div().flex_1())
+                .child(ty::CAPTION.apply(div()).text_color(if short { p.danger } else { p.secondary }).child(free)));
             let intro = rf_ui::motion::fade(0., 1., self.opened.elapsed(), motion::STANDARD, animate);
             if intro < 1. { window.request_animation_frame(); }
             let mut start_row = h_flex().gap(space::XS);
@@ -430,7 +431,7 @@ impl Render for ConfirmWindow {
                     .on_click(cx.listener(move |s, _, _, cx| { s.start = start; cx.notify(); })));
             }
             v_flex().flex_1().min_h_0().gap(space::SM).opacity(intro)
-                .child(v_flex().relative().min_h_0().flex_1()
+                .child(v_flex().relative().min_h_0().flex_none()
                     .child(fields.id("fields").min_h_0().px(pad).pt(space::SM).overflow_y_scroll().restrict_scroll_to_axis().track_scroll(&self.scroll))
                     .child(Scrollbar::vertical("confirm-scroll", &self.scroll, ScrollbarMode::Hover)))
                 .children(self.message.clone().map(|msg| ty::CAPTION.apply(div()).px(pad).text_color(p.danger).child(msg)))
